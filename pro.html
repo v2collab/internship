@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Chat Messaging App</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f2f2f2;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      margin: 0;
+    }
+    .chat-container {
+      width: 420px;
+      background: white;
+      box-shadow: 0 0 10px rgba(0,0,0,0.1);
+      border-radius: 8px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      max-height: 90vh;
+    }
+    .chat-header {
+      background: #4a76a8;
+      color: white;
+      padding: 15px;
+      text-align: center;
+      font-size: 20px;
+      position: relative;
+    }
+    .message-count {
+      position: absolute;
+      right: 15px;
+      top: 15px;
+      font-size: 14px;
+      opacity: 0.8;
+    }
+    .username-box {
+      padding: 10px;
+      text-align: center;
+      background: #fffbe6;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+    .username-box input {
+      padding: 5px 8px;
+      font-size: 14px;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+      width: 120px;
+    }
+    .chat-messages {
+      flex: 1;
+      padding: 10px;
+      overflow-y: auto;
+      background: #f9f9f9;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .message {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+    }
+    .avatar {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      background-color: #ddd;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: bold;
+      color: white;
+      font-size: 18px;
+      text-transform: uppercase;
+    }
+    .message-content {
+      background: white;
+      padding: 8px 12px;
+      border-radius: 8px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+      max-width: 300px;
+    }
+    .message-content strong {
+      display: block;
+      color: #4a76a8;
+      font-size: 14px;
+    }
+    .message-content small {
+      font-size: 11px;
+      color: #888;
+      float: right;
+      margin-left: 5px;
+    }
+    .chat-input {
+      display: flex;
+      border-top: 1px solid #ccc;
+      padding: 10px;
+      gap: 5px;
+      background: #fff;
+      align-items: center;
+    }
+    .chat-input input[type="text"] {
+      flex: 1;
+      padding: 10px;
+      border: 1px solid #ccc;
+      outline: none;
+      font-size: 14px;
+      border-radius: 4px;
+    }
+    .chat-input button, .chat-input .emoji-btn, .clear-btn {
+      padding: 10px 15px;
+      background: #4a76a8;
+      color: white;
+      border: none;
+      cursor: pointer;
+      border-radius: 4px;
+      font-size: 16px;
+      user-select: none;
+      transition: background-color 0.2s ease;
+    }
+    .chat-input button:hover, .chat-input .emoji-btn:hover, .clear-btn:hover {
+      background: #365f8a;
+    }
+    .typing-indicator {
+      padding: 5px 10px;
+      font-style: italic;
+      color: #666;
+      font-size: 13px;
+      height: 20px;
+    }
+  </style>
+</head>
+<body>
+  <div class="chat-container">
+    <div class="chat-header">
+       Chat App
+      <span class="message-count" id="messageCount">0 messages</span>
+    </div>
+    <div class="username-box">
+      Username: 
+      <input type="text" id="username" placeholder="Enter username" value="User1" />
+      <button class="clear-btn" title="Clear Chat">🗑️ Clear Chat</button>
+    </div>
+    <div class="chat-messages" id="chatMessages"></div>
+    <div class="typing-indicator" id="typingIndicator"></div>
+    <div class="chat-input">
+      <button class="emoji-btn" title="Insert Emoji">😊</button>
+      <input type="text" id="messageInput" placeholder="Type your message..." autocomplete="off" />
+      <button onclick="sendMessage()">Send</button>
+    </div>
+  </div>
+
+  <script>
+    const messagesContainer = document.getElementById("chatMessages");
+    const usernameInput = document.getElementById("username");
+    const messageInput = document.getElementById("messageInput");
+    const messageCountSpan = document.getElementById("messageCount");
+    const typingIndicator = document.getElementById("typingIndicator");
+    const clearBtn = document.querySelector(".clear-btn");
+    const emojiBtn = document.querySelector(".emoji-btn");
+
+    // Store colors for usernames
+    const userColors = {};
+
+    // Generate a color from a string (username)
+    function getColorForUsername(name) {
+      if (userColors[name]) return userColors[name];
+      const colors = [
+        "#4a76a8", "#d36c6c", "#6ca86c", "#a86ca8",
+        "#d6a86c", "#6ca8a8", "#a86c6c", "#6c6ca8",
+        "#8ca86c", "#a86c8c"
+      ];
+      const index = name.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0) % colors.length;
+      userColors[name] = colors[index];
+      return userColors[name];
+    }
+
+    // Create avatar from username (initials)
+    function createAvatar(name) {
+      const avatar = document.createElement("div");
+      avatar.classList.add("avatar");
+      avatar.style.backgroundColor = getColorForUsername(name);
+      // Show first letter of username or initials
+      const initials = name.split(' ').map(word => word[0]).join('').substring(0, 2).toUpperCase();
+      avatar.textContent = initials || "U";
+      return avatar;
+    }
+
+    // Save messages to localStorage
+    function saveMessages() {
+      const messages = [];
+      messagesContainer.querySelectorAll(".message").forEach(msg => {
+        messages.push({
+          username: msg.dataset.username,
+          time: msg.dataset.time,
+          text: msg.dataset.text
+        });
+      });
+      localStorage.setItem("chatMessages", JSON.stringify(messages));
+      updateMessageCount();
+    }
+
+    // Load messages from localStorage
+    function loadMessages() {
+      const messages = JSON.parse(localStorage.getItem("chatMessages")) || [];
+      messages.forEach(({username, time, text}) => {
+        addMessageToDOM(username, text, time);
+      });
+      updateMessageCount();
+    }
+
+    // Add message element to DOM
+    function addMessageToDOM(username, text, time) {
+      const messageElement = document.createElement("div");
+      messageElement.classList.add("message");
+      messageElement.dataset.username = username;
+      messageElement.dataset.time = time;
+      messageElement.dataset.text = text;
+
+      const avatar = createAvatar(username);
+
+      const content = document.createElement("div");
+      content.classList.add("message-content");
+      content.innerHTML = `<strong style="color:${getColorForUsername(username)}">${username}</strong><small>${time}</small><br>${escapeHtml(text)}`;
+
+      messageElement.appendChild(avatar);
+      messageElement.appendChild(content);
+      messagesContainer.appendChild(messageElement);
+
+      messagesContainer.scrollTop = messagesContainer.scrollHeight;
+      updateMessageCount();
+    }
+
+    // Escape HTML to prevent injection
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    // Send message function
+    function sendMessage() {
+      let username = usernameInput.value.trim() || "Anonymous";
+      let messageText = messageInput.value.trim();
+      if (!messageText) return;
+
+      let timestamp = new Date().toLocaleTimeString();
+
+      addMessageToDOM(username, messageText, timestamp);
+      messageInput.value = "";
+      messageInput.focus();
+
+      saveMessages();
+      setTyping(false);
+    }
+
+    // Update message count display
+    function updateMessageCount() {
+      const count = messagesContainer.children.length;
+      messageCountSpan.textContent = `${count} message${count !== 1 ? 's' : ''}`;
+    }
+
+    // Typing indicator management
+    let typingTimeout;
+    function setTyping(isTyping) {
+      if (isTyping) {
+        typingIndicator.textContent = "Typing...";
+        clearTimeout(typingTimeout);
+        typingTimeout = setTimeout(() => {
+          typingIndicator.textContent = "";
+        }, 2000);
+      } else {
+        typingIndicator.textContent = "";
+      }
+    }
+
+    // Clear chat function
+    clearBtn.addEventListener("click", () => {
+      if (confirm("Are you sure you want to clear the chat?")) {
+        localStorage.removeItem("chatMessages");
+        messagesContainer.innerHTML = "";
+        updateMessageCount();
+      }
+    });
+
+    // Emoji picker (simple dropdown)
+    const emojis = ["😀","😂","😍","👍","🎉","😢","😎","🔥","🤔","😡"];
+    emojiBtn.addEventListener("click", () => {
+      // Create emoji picker dropdown if doesn't exist
+      if(document.getElementById("emojiPicker")) {
+        document.getElementById("emojiPicker").remove();
+        return;
+      }
+      const picker = document.createElement("div");
+      picker.id = "emojiPicker";
+      picker.style.position = "absolute";
+      picker.style.bottom = "60px";
+      picker.style.left = "10px";
+      picker.style.background = "white";
+      picker.style.border = "1px solid #ccc";
+      picker.style.padding = "5px";
+      picker.style.borderRadius = "5px";
+      picker.style.boxShadow = "0 2px 6px rgba(0,0,0,0.15)";
+      picker.style.display = "flex";
+      picker.style.gap = "5px";
+      picker.style.zIndex = "1000";
+
+      emojis.forEach(emoji => {
+        const btn = document.createElement("button");
+        btn.textContent = emoji;
+        btn.style.border = "none";
+        btn.style.background = "none";
+        btn.style.cursor = "pointer";
+        btn.style.fontSize = "20px";
+        btn.title = emoji;
+        btn.addEventListener("click", () => {
+          messageInput.value += emoji;
+          messageInput.focus();
+          picker.remove();
+        });
+        picker.appendChild(btn);
+      });
+
+      document.querySelector(".chat-container").appendChild(picker);
+    });
+
+    // Auto-focus message input on load
+    window.onload = () => {
+      messageInput.focus();
+      loadMessages();
+    };
+
+    // Send message on Enter key & handle typing indicator
+    messageInput.addEventListener("keypress", (e) => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        sendMessage();
+      } else {
+        setTyping(true);
+      }
+    });
+
+    // Clear typing indicator if input is empty or no input for 2 sec
+    messageInput.addEventListener("input", () => {
+      if (messageInput.value.trim() === "") {
+        setTyping(false);
+      } else {
+        setTyping(true);
+      }
+    });
+  </script>
+</body>
+</html>
