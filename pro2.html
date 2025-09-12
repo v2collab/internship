@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Personalized Healthcare Dashboard</title>
+<style>
+  /* General */
+  body {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    max-width: 600px;
+    margin: 30px auto;
+    background: #f0f8ff;
+    color: #003366;
+    padding: 20px;
+    border-radius: 8px;
+    box-shadow: 0 0 15px #cce0ff;
+  }
+
+  h1, h2 {
+    text-align: center;
+    color: #004080;
+  }
+
+  /* Form */
+  label {
+    display: block;
+    margin: 12px 0 5px;
+    font-weight: 600;
+  }
+
+  input[type="text"],
+  input[type="number"] {
+    width: 100%;
+    padding: 10px;
+    border: 2px solid #0073e6;
+    border-radius: 5px;
+    font-size: 16px;
+    box-sizing: border-box;
+    transition: border-color 0.3s ease;
+  }
+  input[type="text"]:focus,
+  input[type="number"]:focus {
+    border-color: #004080;
+    outline: none;
+  }
+
+  button {
+    margin: 20px auto;
+    display: block;
+    background-color: #0073e6;
+    border: none;
+    color: white;
+    font-weight: 700;
+    padding: 12px 25px;
+    border-radius: 30px;
+    cursor: pointer;
+    font-size: 18px;
+    box-shadow: 0 4px 8px rgba(0,115,230,0.4);
+    transition: background-color 0.3s ease;
+  }
+
+  button:hover {
+    background-color: #004080;
+  }
+
+  /* Records */
+  #records {
+    margin-top: 30px;
+  }
+
+  .record {
+    background-color: white;
+    border-left: 6px solid #0073e6;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    padding: 15px 20px;
+    margin-bottom: 15px;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    gap: 15px;
+  }
+
+  .record img {
+    width: 50px;
+    height: 50px;
+  }
+
+  .record-details {
+    flex-grow: 1;
+  }
+
+  /* Footer */
+  footer {
+    text-align: center;
+    margin-top: 40px;
+    font-size: 14px;
+    color: #666;
+  }
+</style>
+</head>
+<body>
+
+<h1>Personalized Healthcare Dashboard</h1>
+
+<label for="username">Enter Your Name:</label>
+<input type="text" id="username" placeholder="John Doe" />
+
+<label for="bp">Blood Pressure (mmHg):</label>
+<input type="text" id="bp" placeholder="e.g. 120/80" />
+
+<label for="hr">Heart Rate (bpm):</label>
+<input type="number" id="hr" placeholder="e.g. 70" />
+
+<button onclick="addRecord()">Add Health Record</button>
+
+<h2>Health Records</h2>
+<div id="records"></div>
+
+<footer>
+  &copy; 2025 Personalized Healthcare Dashboard
+</footer>
+
+<script>
+  const recordsDiv = document.getElementById('records');
+  const healthRecords = [];
+
+  // Images for different health data
+  const icons = {
+    bloodPressure: 'https://img.icons8.com/ios-filled/50/0073e6/heart-with-pulse.png',
+    heartRate: 'https://img.icons8.com/ios-filled/50/0073e6/heartbeat.png',
+    user: 'https://img.icons8.com/ios-filled/50/0073e6/user-male-circle.png'
+  };
+
+  function addRecord() {
+    const username = document.getElementById('username').value.trim();
+    const bp = document.getElementById('bp').value.trim();
+    const hr = document.getElementById('hr').value.trim();
+
+    if (!username || !bp || !hr) {
+      alert('Please fill all fields');
+      return;
+    }
+
+    const record = {
+      username,
+      bloodPressure: bp,
+      heartRate: hr,
+      date: new Date().toLocaleString()
+    };
+
+    healthRecords.push(record);
+    renderRecords();
+
+    // Clear inputs after adding
+    document.getElementById('bp').value = '';
+    document.getElementById('hr').value = '';
+  }
+
+  function renderRecords() {
+    recordsDiv.innerHTML = '';
+
+    healthRecords.forEach((r) => {
+      const div = document.createElement('div');
+      div.className = 'record';
+
+      div.innerHTML = `
+        <img src="${icons.user}" alt="User Icon" title="User" />
+        <div class="record-details">
+          <strong>${r.username}</strong><br/>
+          <img src="${icons.bloodPressure}" alt="Blood Pressure" title="Blood Pressure" style="vertical-align:middle; width:20px; height:20px;"/> Blood Pressure: ${r.bloodPressure}<br/>
+          <img src="${icons.heartRate}" alt="Heart Rate" title="Heart Rate" style="vertical-align:middle; width:20px; height:20px;"/> Heart Rate: ${r.heartRate} bpm<br/>
+          <small>Recorded on: ${r.date}</small>
+        </div>
+      `;
+      recordsDiv.appendChild(div);
+    });
+  }
+</script>
+
+</body>
+</html>
