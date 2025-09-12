@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Crime Report Analysis</title>
+<style>
+  body {
+    background-color: #000;
+    color: maroon;
+    font-family: Arial, sans-serif;
+    margin: 0;
+    padding: 20px;
+    text-align: center;
+  }
+  h1 {
+    margin-bottom: 30px;
+  }
+  input[type="file"], select, input[type="date"], button {
+    margin: 10px 5px;
+    color: maroon;
+    padding: 6px 10px;
+    font-size: 1rem;
+    border-radius: 4px;
+    border: 1px solid maroon;
+    background-color: #111;
+  }
+  button {
+    background-color: maroon;
+    border: none;
+    color: white;
+    font-weight: bold;
+    cursor: pointer;
+    transition: background-color 0.3s ease;
+  }
+  button:hover {
+    background-color: #800000cc;
+  }
+  .filters {
+    margin: 20px auto;
+    max-width: 700px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+  }
+  .charts {
+    display: flex;
+    justify-content: center;
+    gap: 50px;
+    margin-top: 40px;
+    flex-wrap: wrap;
+  }
+  .chart-container {
+    width: 400px;
+    background-color: #1a0000;
+    padding: 20px;
+    border-radius: 10px;
+    box-shadow: 0 0 15px maroon;
+  }
+  canvas {
+    background-color: #111;
+    border-radius: 10px;
+  }
+  table {
+    margin: 30px auto;
+    border-collapse: collapse;
+    background-color: #1a0000;
+    border-radius: 10px;
+    box-shadow: 0 0 10px maroon;
+    color: maroon;
+    width: 300px;
+  }
+  th, td {
+    padding: 10px 15px;
+    border-bottom: 1px solid #330000;
+    font-weight: bold;
+  }
+  th {
+    background-color: #330000;
+  }
+  #totalCount {
+    font-size: 1.2rem;
+    margin-top: 20px;
+    font-weight: bold;
+  }
+</style>
+</head>
+<body>
+
+<h1>Crime Report Analysis</h1>
+
+<input type="file" id="csvFile" accept=".csv" />
+
+<div class="filters" id="filters" style="display:none;">
+  <label>
+    Start Date:
+    <input type="date" id="startDate" />
+  </label>
+  <label>
+    End Date:
+    <input type="date" id="endDate" />
+  </label>
+  <label>
+    Location:
+    <select id="locationSelect">
+      <option value="all">All Locations</option>
+    </select>
+  </label>
+  <button onclick="applyFilters()">Apply Filters</button>
+</div>
+
+<button onclick="handleFile()">Load & Analyze</button>
+
+<div id="totalCount"></div>
+
+<div class="charts" id="charts" style="display:none;">
+  <div class="chart-container">
+    <h2>Crime Count Bar Chart</h2>
+    <canvas id="barChart"></canvas>
+  </div>
+  <div class="chart-container">
+    <h2>Crime Count Pie Chart</h2>
+    <canvas id="pieChart"></canvas>
+  </div>
+</div>
+
+<table id="summaryTable" style="display:none;">
+  <thead>
+    <tr><th>Crime Type</th><th>Count</th></tr>
+  </thead>
+  <tbody></tbody>
+</table>
+
+<!-- Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<!-- PapaParse -->
+<script src="https://cdn.jsdelivr.net/npm/papaparse@5.3.2/papaparse.min.js"></script>
+
+<script>
+  let rawData = [];
+  let filteredData = [];
+  let barChart, pieChart;
+
+  function handleFile() {
+    const input = document.getElementById('csvFile');
+    if (!input.files.length) {
+      alert('Please select a CSV file.');
+      return;
+    }
+    const file = input.files[0];
+
+    Papa.parse(file, {
+      header: true,
+      skipEmptyLines: true,
+      complete: function(results) {
+        if (!results.data.length) {
+          alert('CSV file is empty or incorrectly formatted.');
+          return;
+        }
+
+        // Check for required columns
+        const firstRow = results.data[0];
+        if (!('CrimeType' in firstRow)) {
+          alert('CSV must have a "CrimeType" column.');
+          return;
+        }
+        if (!('Date' in firstRow)) {
+          alert('CSV must have a "Date" column for filtering.');
+          return;
+        }
+        if (!('Location' in firstRow)) {
+          alert('CSV must have a "Location" column for filtering.');
+          return;
+        }
+
+        rawData = results.data.map(row => ({
+          CrimeType: row.CrimeType.trim(),
+          Date: row.Date.trim(),
+          Location: row.Location.trim(),
+        }));
+
+        // Setup filters UI
+        setupFilters(rawData);
+
+        // Initially no filter, show all
+        filteredData = rawData;
+        updateAnalysis(filteredData);
+      },
+      error: function(err) {
+        alert('Error parsing CSV: ' + err.message);
+      }
+    });
+  }
+
+  function setupFilters(data) {
+    // Show filter UI
+    document.getElementById('filters').style.display = 'flex';
+
+    // Populate Location dropdown with unique locations
+    const locationSelect = document.getElementById('locationSelect');
+    locationSelect.innerHTML = '<option value="all">All Locations</option>';
+
+    const uniqueLocations = [...new Set(data.map(row => row.Location))].sort();
+    uniqueLocations.forEach(loc => {
+      const option = document.createElement('option');
+      option.value = loc;
+      option.textContent = loc;
+      locationSelect.appendChild(option);
+    });
+
+    // Reset date inputs
+    const dates = data.map(row => new Date(row.Date)).filter(d => !isNaN(d));
+    if (dates.length) {
+      const minDate = new Date(Math.min(...dates));
+      const maxDate = new Date(Math.max(...dates));
+      document.getElementById('startDate').valueAsDate = minDate;
+      document.getElementById('startDate').min = formatDate(minDate);
+      document.getElementById('startDate').max = formatDate(maxDate);
+
+      document.getElementById('endDate').valueAsDate = maxDate;
+      document.getElementById('endDate').min = formatDate(minDate);
+      document.getElementById('endDate').max = formatDate(maxDate);
+    }
+  }
+
+  function formatDate(d) {
+    return d.toISOString().slice(0,10);
+  }
+
+  function applyFilters() {
+    if (!rawData.length) return;
+
+    const startInput = document.getElementById('startDate').value;
+    const endInput = document.getElementById('endDate').value;
+    const locationSelect = document.getElementById('locationSelect').value;
+
+    const startDate = startInput ? new Date(startInput) : null;
+    const endDate = endInput ? new Date(endInput) : null;
+
+    filteredData = rawData.filter(row => {
+      let valid = true;
+
+      // Filter by location
+      if (locationSelect !== 'all' && row.Location !== locationSelect) {
+        valid = false;
+      }
+
+      // Filter by date
+      const crimeDate = new Date(row.Date);
+      if (isNaN(crimeDate)) return false; // invalid date exclude
+
+      if (startDate && crimeDate < startDate) valid = false;
+      if (endDate && crimeDate > endDate) valid = false;
+
+      return valid;
+    });
+
+    updateAnalysis(filteredData);
+  }
+
+  function updateAnalysis(data) {
+    // Show total count
+    document.getElementById('totalCount').textContent = `Total Crimes: ${data.length}`;
+
+    // Count per CrimeType
+    const counts = {};
+    data.forEach(row => {
+      const type = row.CrimeType || 'Unknown';
+      counts[type] = (counts[type] || 0) + 1;
+    });
+
+    const labels = Object.keys(counts);
+    const values = Object.values(counts);
+
+    // Show or hide charts and table depending on data
+    if (labels.length === 0) {
+      alert('No data to display after applying filters.');
+      document.getElementById('charts').style.display = 'none';
+      document.getElementById('summaryTable').style.display = 'none';
+      document.getElementById('totalCount').textContent = 'Total Crimes: 0';
+      return;
+    } else {
+      document.getElementById('charts').style.display = 'flex';
+      document.getElementById('summaryTable').style.display = 'table';
+    }
+
+    // Draw charts
+    drawCharts(labels, values);
+
+    // Fill summary table
+    fillSummaryTable(labels, values);
+  }
+
+  function drawCharts(labels, values) {
+    if (barChart) barChart.destroy();
+    if (pieChart) pieChart.destroy();
+
+    const barCtx = document.getElementById('barChart').getContext('2d');
+    barChart = new Chart(barCtx, {
+      type: 'bar',
+      data: {
+        labels,
+        datasets: [{
+          label: 'Crime Count',
+          data: values,
+          backgroundColor: 'maroon',
+          borderColor: '#550000',
+          borderWidth: 1,
+          hoverBackgroundColor: '#800000',
+          hoverBorderColor: '#330000'
+        }]
+      },
+      options: {
+        responsive: true,
+        scales: {
+          x: { ticks: { color: 'maroon' }, grid: { color: '#330000' } },
+          y: { ticks: { color: 'maroon' }, grid: { color: '#330000' }, beginAtZero: true }
+        },
+        plugins: {
+          legend: { labels: { color: 'maroon' } }
+        }
+      }
+    });
+
+    const pieCtx = document.getElementById('pieChart').getContext('2d');
+    pieChart = new Chart(pieCtx, {
+      type: 'pie',
+      data: {
+        labels,
+        datasets: [{
+          data: values,
+          backgroundColor: labels.map(() => 'maroon'),
+          borderColor: '#000',
+          borderWidth: 2,
+          hoverBackgroundColor: '#800000'
+        }]
+      },
+      options: {
+        responsive: true,
+        plugins: {
+          legend: {
+            position: 'right',
+            labels: {
+              color: 'maroon',
+              font: { weight: 'bold' }
+            }
+          }
+        }
+      }
+    });
+  }
+
+  function fillSummaryTable(labels, values) {
+    const tbody = document.querySelector('#summaryTable tbody');
+    tbody.innerHTML = '';
+    labels.forEach((label, i) => {
+      const tr = document.createElement('tr');
+      const tdType = document.createElement('td');
+      const tdCount = document.createElement('td');
+      tdType.textContent = label;
+      tdCount.textContent = values[i];
+      tr.appendChild(tdType);
+      tr.appendChild(tdCount);
+      tbody.appendChild(tr);
+    });
+  }
+</script>
+
+</body>
+</html>
