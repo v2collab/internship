@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Your Life Blogging App</title>
+  <style>
+    /* General reset and styling */
+    body {
+      font-family: 'Arial', sans-serif;
+      margin: 0;
+      padding: 0;
+      background-color: #1a1a1a;
+      color: #fff;
+    }
+    
+    /* Container for the page content */
+    .container {
+      width: 80%;
+      margin: 0 auto;
+      padding: 30px;
+    }
+    
+    /* Header styling */
+    h1 {
+      text-align: center;
+      color: #00FFFF; /* Neon Blue */
+      text-shadow: 0 0 10px #00FFFF, 0 0 20px #00FFFF;
+    }
+
+    /* Post form styling */
+    .post-form {
+      margin-bottom: 30px;
+      background-color: #111;
+      padding: 20px;
+      border-radius: 10px;
+      box-shadow: 0 0 20px rgba(0, 255, 255, 0.4);
+    }
+
+    /* Input fields and button styling */
+    .post-form input, .post-form textarea {
+      width: 100%;
+      padding: 12px;
+      margin: 10px 0;
+      border: 2px solid #00FFFF;
+      border-radius: 5px;
+      background-color: #333;
+      color: #fff;
+      font-size: 16px;
+    }
+
+    .post-form button {
+      background-color: #00FFFF;
+      color: #fff;
+      padding: 12px 20px;
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+      font-size: 18px;
+      box-shadow: 0 0 10px rgba(0, 255, 255, 0.7);
+      transition: all 0.3s ease;
+    }
+
+    .post-form button:hover {
+      background-color: #00B3B3;
+      box-shadow: 0 0 20px rgba(0, 255, 255, 1);
+    }
+
+    /* Post list container */
+    .post-list {
+      margin-top: 20px;
+    }
+
+    /* Individual post styling */
+    .post {
+      background-color: #222;
+      padding: 20px;
+      margin-bottom: 20px;
+      border-radius: 10px;
+      box-shadow: 0 0 15px rgba(0, 255, 255, 0.3);
+      transition: transform 0.3s ease;
+    }
+
+    .post h3 {
+      margin: 0;
+      color: #00FFFF;
+      text-shadow: 0 0 10px #00FFFF;
+    }
+
+    .post p {
+      margin-top: 10px;
+      font-size: 16px;
+    }
+
+    .post button {
+      background-color: #FF5733;
+      color: #fff;
+      padding: 8px 15px;
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+      font-size: 14px;
+      box-shadow: 0 0 10px rgba(255, 87, 51, 0.7);
+    }
+
+    .post button:hover {
+      background-color: #FF1A00;
+      box-shadow: 0 0 15px rgba(255, 87, 51, 1);
+    }
+
+    /* Button hover effects */
+    .post:hover {
+      transform: translateY(-10px);
+    }
+
+    /* Background image styling */
+    body {
+      background-image: url('https://www.w3schools.com/w3images/forestbridge.jpg');
+      background-size: cover;
+      background-position: center;
+    }
+
+    /* For small screen sizes */
+    @media (max-width: 768px) {
+      .container {
+        width: 90%;
+      }
+
+      .post-form input, .post-form textarea, .post-form button {
+        font-size: 14px;
+      }
+
+      .post button {
+        font-size: 12px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <h1>Your Life Blog</h1>
+
+    <!-- Post Form -->
+    <div class="post-form">
+      <h2>Create a New Post</h2>
+      <input type="text" id="postTitle" placeholder="Post Title" required>
+      <textarea id="postContent" rows="4" placeholder="Write your post here..." required></textarea>
+      <button onclick="createPost()">Publish Post</button>
+    </div>
+
+    <!-- List of Posts -->
+    <div class="post-list" id="postList">
+      <h2>Blog Posts</h2>
+      <!-- Posts will be displayed here -->
+    </div>
+  </div>
+
+  <script>
+    // Load posts from localStorage on page load
+    window.onload = function() {
+      displayPosts();
+    }
+
+    // Create a new post
+    function createPost() {
+      const title = document.getElementById("postTitle").value;
+      const content = document.getElementById("postContent").value;
+
+      if (title && content) {
+        const posts = JSON.parse(localStorage.getItem("posts")) || [];
+        const newPost = { title, content, id: Date.now() };
+        posts.push(newPost);
+        localStorage.setItem("posts", JSON.stringify(posts));
+
+        // Clear input fields
+        document.getElementById("postTitle").value = '';
+        document.getElementById("postContent").value = '';
+        
+        // Display updated posts
+        displayPosts();
+      } else {
+        alert("Please provide both title and content for the post!");
+      }
+    }
+
+    // Display all posts
+    function displayPosts() {
+      const posts = JSON.parse(localStorage.getItem("posts")) || [];
+      const postList = document.getElementById("postList");
+      postList.innerHTML = "<h2>Blog Posts</h2>";
+
+      if (posts.length === 0) {
+        postList.innerHTML += "<p>No posts available. Create one above!</p>";
+        return;
+      }
+
+      posts.forEach(post => {
+        const postElement = document.createElement("div");
+        postElement.classList.add("post");
+        postElement.innerHTML = `
+          <h3>${post.title}</h3>
+          <p>${post.content}</p>
+          <button onclick="deletePost(${post.id})">Delete</button>
+        `;
+        postList.appendChild(postElement);
+      });
+    }
+
+    // Delete a post
+    function deletePost(postId) {
+      let posts = JSON.parse(localStorage.getItem("posts")) || [];
+      posts = posts.filter(post => post.id !== postId);
+      localStorage.setItem("posts", JSON.stringify(posts));
+
+      // Update the displayed posts
+      displayPosts();
+    }
+  </script>
+
+</body>
+</html>
